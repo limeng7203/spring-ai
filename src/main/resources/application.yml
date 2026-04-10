@@ -11,7 +11,7 @@ spring:
   ai:
     dashscope:
       # 请替换成你自己的阿里云百炼 API Key
-      api-key: sk-19844bb1ff894cf486547d41f91e9f4b
+      api-key: xxx
       chat:
         options:
           # 通义千问模型
