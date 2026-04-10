@@ -1,0 +1,45 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: spring-ai-enterprise-demo
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 30MB
+  ai:
+    dashscope:
+      # 请替换成你自己的阿里云百炼 API Key
+      api-key: sk-19844bb1ff894cf486547d41f91e9f4b
+      chat:
+        options:
+          # 通义千问模型
+          model: qwen-turbo
+      embedding:
+        options:
+          # 向量模型（用于 RAG 检索）
+          model: text-embedding-v3
+
+app:
+  rag:
+    # 本地知识库目录（支持 txt/md）
+    documents-path: classpath:documents/*
+    # 生产建议：使用外部持久目录（不要放在项目目录）
+    upload-dir: ${RAG_UPLOAD_DIR:./data/rag-documents}
+    # 上传文件大小限制（MB）
+    max-file-size-mb: 10
+    # 是否按文件内容哈希去重
+    deduplicate-by-sha256: true
+    # 检索条数
+    top-k: 4
+  memory:
+    # 每个会话最多保存的历史消息条数（用户+助手）
+    max-history: 20
+
+logging:
+  level:
+    com.ai.springai: info
+    com.ai.enterprise: info
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"

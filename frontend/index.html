@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spring AI Enterprise Demo</title>
+    <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: Arial, sans-serif; background: #f4f6fb; overflow: hidden; }
+        .layout { display: grid; grid-template-columns: 220px 1fr 300px; height: 100vh; overflow: hidden; }
+        .left { background: #18233a; color: #fff; padding: 16px; }
+        .left h2 { margin-top: 0; font-size: 18px; }
+        .menu-btn { width: 100%; margin-bottom: 8px; padding: 10px; border: none; background: #2f3f67; color: #fff; border-radius: 6px; cursor: pointer; text-align: left; }
+        .menu-btn:hover { background: #3f5488; }
+        .menu-btn.active { background: #2e6bff; }
+        .center { display: flex; flex-direction: column; padding: 16px; min-height: 0; }
+        .chat-box { flex: 1; min-height: 0; background: #fff; border-radius: 8px; padding: 12px; border: 1px solid #d9dfec; overflow-y: auto; }
+        .msg { margin-bottom: 10px; white-space: pre-wrap; line-height: 1.5; overflow-wrap: anywhere; word-break: break-word; }
+        .user { color: #1f4fbf; }
+        .ai { color: #1d1d1d; }
+        .input-area { margin-top: 12px; display: flex; gap: 8px; }
+        .input-area input { flex: 1; padding: 10px; border: 1px solid #cad3e6; border-radius: 6px; }
+        .input-area button { padding: 10px 16px; border: none; border-radius: 6px; background: #2e6bff; color: #fff; cursor: pointer; }
+        .right { padding: 16px; background: #fff; border-left: 1px solid #dde3ef; overflow-y: auto; min-height: 0; }
+        .panel { border: 1px solid #d9dfec; border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+        .panel h3 { margin-top: 0; font-size: 16px; }
+        .panel input, .panel select, .panel textarea { width: 100%; margin-bottom: 8px; padding: 8px; border: 1px solid #ccd5e8; border-radius: 6px; }
+        .panel button { width: 100%; padding: 9px; border: none; border-radius: 6px; background: #1c9c5f; color: #fff; cursor: pointer; }
+        .tips { color: #666; font-size: 12px; line-height: 1.5; }
+        .guide-title { font-size: 14px; color: #111827; margin-bottom: 6px; font-weight: 700; }
+        .guide-list { margin: 0; padding-left: 18px; color: #374151; font-size: 13px; line-height: 1.6; }
+        .example-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+        .example-btn { width: auto !important; padding: 6px 10px !important; background: #eef2ff !important; color: #1e3a8a !important; border: 1px solid #c7d2fe !important; border-radius: 999px !important; font-size: 12px; cursor: pointer; }
+        .example-btn:hover { background: #dbeafe !important; }
+        @media (max-width: 1200px) { .layout { grid-template-columns: 1fr; } .right,.left{ border: none; } }
+    </style>
+</head>
+<body>
+<div class="layout">
+    <aside class="left">
+        <h2>功能导航</h2>
+        <button class="menu-btn" data-mode="chat">基础对话</button>
+        <button class="menu-btn" data-mode="stream">流式对话</button>
+        <button class="menu-btn" data-mode="memory">多轮记忆</button>
+        <button class="menu-btn" data-mode="rag">RAG知识库</button>
+        <button class="menu-btn" data-mode="structured">结构化输出</button>
+        <button class="menu-btn" data-mode="function">函数调用</button>
+        <button class="menu-btn" data-mode="prompt">提示词模板</button>
+        <button class="menu-btn" data-mode="embedding">文本向量</button>
+        <button class="menu-btn" data-mode="moderation">内容审核</button>
+    </aside>
+
+    <main class="center">
+        <div id="chatBox" class="chat-box"></div>
+        <div class="input-area">
+            <input id="messageInput" type="text" placeholder="请输入消息，回车或点击发送">
+            <button id="sendBtn">发送</button>
+        </div>
+    </main>
+
+    <aside class="right">
+        <div class="panel">
+            <h3>会话与模板</h3>
+            <input id="sessionId" placeholder="sessionId（多轮记忆）" value="demo-session">
+            <select id="roleSelect">
+                <option value="tech">技术助手</option>
+                <option value="customer">客服</option>
+                <option value="interviewer">面试官</option>
+            </select>
+        </div>
+        <div class="panel">
+            <h3>文档上传（RAG）</h3>
+            <input id="fileInput" type="file" accept=".txt,.md" multiple>
+            <button id="uploadBtn">上传到知识库</button>
+            <div class="tips">支持 txt/md，上传后自动切分并入向量库。</div>
+        </div>
+        <div class="panel">
+            <h3>页面说明</h3>
+            <div class="tips">
+                1. 左侧选择功能模式<br>
+                2. 中间输入问题并发送<br>
+                3. RAG先上传文档再提问<br>
+                4. 流式模式会逐字输出
+            </div>
+        </div>
+        <div class="panel">
+            <h3>新手上手指南</h3>
+            <div id="guideName" class="guide-title"></div>
+            <div id="guideUseCase" class="tips"></div>
+            <div class="guide-title" style="margin-top: 8px;">操作步骤</div>
+            <ol id="guideSteps" class="guide-list"></ol>
+            <div class="guide-title" style="margin-top: 8px;">示例问题（点击自动填入）</div>
+            <div id="guideExamples" class="example-list"></div>
+        </div>
+    </aside>
+</div>
+
+<script>
+    let mode = "chat";
+    let streamSource = null;
+    const modeGuide = {
+        chat: {
+            name: "基础对话",
+            useCase: "适合直接问答、写作辅助、代码解释等日常场景。",
+            steps: ["输入你的问题", "点击发送", "继续追问即可"],
+            examples: ["请用通俗语言解释什么是 RAG", "帮我写一段项目周报"]
+        },
+        stream: {
+            name: "流式对话",
+            useCase: "适合长回答场景，能边生成边看内容，不用等待整段完成。",
+            steps: ["输入较长问题", "点击发送", "观察 AI 逐字输出"],
+            examples: ["写一篇关于 AI 落地的短文", "分步骤讲解微服务架构"]
+        },
+        memory: {
+            name: "多轮记忆",
+            useCase: "适合同一主题连续聊天，AI 会结合会话上下文回答。",
+            steps: ["先确认 sessionId", "连续发送多条关联问题", "可更换 sessionId 开新会话"],
+            examples: ["我叫小明，请记住", "我刚才告诉你的名字是什么？"]
+        },
+        rag: {
+            name: "RAG知识库",
+            useCase: "适合基于你上传文档进行问答，减少幻觉并提高准确性。",
+            steps: ["先上传 txt/md 文档", "等待上传成功提示", "再针对文档内容提问"],
+            examples: ["根据知识库总结项目技术栈", "文档里对部署有什么要求？"]
+        },
+        structured: {
+            name: "结构化输出",
+            useCase: "适合需要固定字段返回的场景，便于程序继续处理。",
+            steps: ["输入任务描述", "点击发送", "查看 JSON 结构结果"],
+            examples: ["提取这段文字的时间、人物、地点", "给这段需求打标签并输出 JSON"]
+        },
+        function: {
+            name: "函数调用",
+            useCase: "适合让 AI 触发后端工具能力（如查天气、查系统信息）。",
+            steps: ["输入带明确目标的问题", "点击发送", "观察 AI 是否调用工具并返回结果"],
+            examples: ["帮我查一下北京天气", "现在系统有哪些可用工具？"]
+        },
+        prompt: {
+            name: "提示词模板",
+            useCase: "适合快速切换角色口吻（技术助手/客服/面试官）。",
+            steps: ["先选择角色", "输入问题", "点击发送查看不同风格回答"],
+            examples: ["请介绍一下这款产品优势", "帮我模拟一次 Java 面试"]
+        },
+        embedding: {
+            name: "文本向量",
+            useCase: "适合语义检索、文本相似度、知识库构建等底层能力场景。",
+            steps: ["输入一段文本", "点击发送", "查看向量维度和前几维数据"],
+            examples: ["人工智能正在改变软件开发流程", "用户反馈：页面加载速度有点慢"]
+        },
+        moderation: {
+            name: "内容审核",
+            useCase: "适合在内容发布前做风险检测，如敏感或违规内容识别。",
+            steps: ["输入待审核文本", "点击发送", "查看审核结果字段"],
+            examples: ["这是一段需要审核的评论文本", "请检测这段内容是否存在风险"]
+        }
+    };
+    // 本地开发若前端跑在 3000 端口，自动指向后端 8080；同域部署则留空
+    const apiBase = (location.port === "3000") ? "http://localhost:8080" : "";
+
+    function appendMessage(role, text) {
+        $("#chatBox").append(`<div class="msg ${role}"><strong>${role === "user" ? "你" : "AI"}：</strong>${text}</div>`);
+        const box = document.getElementById("chatBox");
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function clearStream() {
+        if (streamSource) {
+            streamSource.close();
+            streamSource = null;
+        }
+    }
+
+    function updateGuide(currentMode) {
+        const guide = modeGuide[currentMode];
+        if (!guide) return;
+
+        $("#guideName").text("当前模式：" + guide.name);
+        $("#guideUseCase").text(guide.useCase);
+        $("#guideSteps").html(guide.steps.map(step => `<li>${step}</li>`).join(""));
+        $("#guideExamples").html(guide.examples.map(example =>
+            `<button type="button" class="example-btn" data-example="${example.replace(/"/g, "&quot;")}">${example}</button>`
+        ).join(""));
+
+        $(".menu-btn").removeClass("active");
+        $(`.menu-btn[data-mode='${currentMode}']`).addClass("active");
+    }
+
+    async function requestJson(url, method = "GET", body = null) {
+        const res = await fetch(apiBase + url, {
+            method,
+            headers: body ? { "Content-Type": "application/json" } : {},
+            body: body ? JSON.stringify(body) : null
+        });
+        const contentType = res.headers.get("content-type") || "";
+        if (!contentType.includes("application/json")) {
+            const raw = await res.text();
+            throw new Error("后端返回非JSON内容，请检查后端地址或跨域配置。响应片段：" + raw.substring(0, 80));
+        }
+        const data = await res.json();
+        if (data.code !== 0) throw new Error(data.message || "请求失败");
+        return data.data;
+    }
+
+    $(".menu-btn").on("click", function () {
+        mode = $(this).data("mode");
+        appendMessage("ai", `已切换到模式：${mode}`);
+        updateGuide(mode);
+    });
+
+    $(document).on("click", ".example-btn", function () {
+        const example = $(this).data("example");
+        $("#messageInput").val(example).focus();
+    });
+
+    $("#sendBtn").on("click", async function () {
+        const text = $("#messageInput").val().trim();
+        if (!text) return;
+        $("#messageInput").val("");
+        appendMessage("user", text);
+        clearStream();
+
+        try {
+            if (mode === "chat") {
+                appendMessage("ai", await requestJson(`/ai/chat?message=${encodeURIComponent(text)}`));
+            } else if (mode === "stream") {
+                let aiLine = $("<div class='msg ai'><strong>AI：</strong><span></span></div>");
+                $("#chatBox").append(aiLine);
+                streamSource = new EventSource(`${apiBase}/ai/stream?message=${encodeURIComponent(text)}`);
+                streamSource.onmessage = e => aiLine.find("span").append(e.data);
+                streamSource.onerror = () => clearStream();
+            } else if (mode === "memory") {
+                const sid = $("#sessionId").val().trim() || "demo-session";
+                appendMessage("ai", await requestJson(`/ai/chat/memory?sessionId=${encodeURIComponent(sid)}&message=${encodeURIComponent(text)}`));
+            } else if (mode === "rag") {
+                appendMessage("ai", await requestJson(`/ai/rag?question=${encodeURIComponent(text)}`));
+            } else if (mode === "structured") {
+                const data = await requestJson(`/ai/structured?message=${encodeURIComponent(text)}`);
+                appendMessage("ai", JSON.stringify(data, null, 2));
+            } else if (mode === "function") {
+                appendMessage("ai", await requestJson(`/ai/function?question=${encodeURIComponent(text)}`));
+            } else if (mode === "prompt") {
+                const role = $("#roleSelect").val();
+                appendMessage("ai", await requestJson(`/ai/prompt?role=${role}&message=${encodeURIComponent(text)}`));
+            } else if (mode === "embedding") {
+                const vector = await requestJson("/ai/embedding", "POST", { text });
+                appendMessage("ai", `向量维度：${vector.length}\n前10维：${vector.slice(0, 10).join(", ")}`);
+            } else if (mode === "moderation") {
+                const result = await requestJson("/ai/moderation", "POST", { text });
+                appendMessage("ai", JSON.stringify(result, null, 2));
+            }
+        } catch (e) {
+            appendMessage("ai", "请求失败：" + e.message);
+        }
+    });
+
+    $("#messageInput").on("keypress", function (e) {
+        if (e.key === "Enter") $("#sendBtn").click();
+    });
+
+    $("#uploadBtn").on("click", async function () {
+        const files = document.getElementById("fileInput").files;
+        if (!files || files.length === 0) {
+            appendMessage("ai", "请先选择文档文件。");
+            return;
+        }
+        const form = new FormData();
+        for (const file of files) form.append("files", file);
+
+        try {
+            const res = await fetch(apiBase + "/ai/rag/upload", { method: "POST", body: form });
+            const data = await res.json();
+            if (data.code !== 0) throw new Error(data.message || "上传失败");
+            appendMessage("ai", data.data);
+        } catch (e) {
+            appendMessage("ai", "上传失败：" + e.message);
+        }
+    });
+
+    updateGuide(mode);
+    appendMessage("ai", "欢迎使用 Spring AI Enterprise Demo，请先在左侧选择功能模式。右侧有新手上手指南和示例问题可直接点击。");
+</script>
+</body>
+</html>
